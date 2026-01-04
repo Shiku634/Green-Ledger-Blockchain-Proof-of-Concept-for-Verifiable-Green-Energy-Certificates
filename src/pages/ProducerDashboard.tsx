@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { 
   LogOut, Plus, CheckCircle2, Clock, XCircle, Award,
-  Zap, Leaf, Sun, Wind, Droplets, Flame, ThermometerSun 
+  Zap, Leaf, Sun, Wind, Droplets, Flame, ThermometerSun, MapPin, Upload, Image
 } from 'lucide-react';
 import {
   Dialog,
@@ -30,6 +30,9 @@ interface EnergyDetail {
   energy_type: EnergyType;
   capacity_kw: number;
   location: string;
+  latitude: number | null;
+  longitude: number | null;
+  photo_url: string | null;
   installation_date: string | null;
   description: string | null;
   status: string;
@@ -77,9 +80,15 @@ const ProducerDashboard = () => {
   const [energyType, setEnergyType] = useState<EnergyType>('solar');
   const [capacity, setCapacity] = useState('');
   const [location, setLocation] = useState('');
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
   const [installDate, setInstallDate] = useState('');
   const [description, setDescription] = useState('');
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [gettingLocation, setGettingLocation] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Profile form states
   const [fullName, setFullName] = useState('');
@@ -120,16 +129,82 @@ const ProducerDashboard = () => {
     setLoading(false);
   };
 
+  const handleGetCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      toast.error('Geolocation is not supported by your browser');
+      return;
+    }
+    setGettingLocation(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLatitude(position.coords.latitude.toFixed(6));
+        setLongitude(position.coords.longitude.toFixed(6));
+        setGettingLocation(false);
+        toast.success('Location captured successfully');
+      },
+      (error) => {
+        setGettingLocation(false);
+        toast.error('Unable to get location: ' + error.message);
+      }
+    );
+  };
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error('Photo must be less than 5MB');
+        return;
+      }
+      setPhotoFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setPhotoPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const uploadPhoto = async (file: File): Promise<string | null> => {
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${user?.id}/${Date.now()}.${fileExt}`;
+    
+    const { error: uploadError } = await supabase.storage
+      .from('energy-photos')
+      .upload(fileName, file);
+
+    if (uploadError) {
+      console.error('Upload error:', uploadError);
+      return null;
+    }
+
+    const { data } = supabase.storage.from('energy-photos').getPublicUrl(fileName);
+    return data.publicUrl;
+  };
+
   const handleAddEnergyDetail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     setSubmitting(true);
+
+    let photoUrl = null;
+    if (photoFile) {
+      photoUrl = await uploadPhoto(photoFile);
+      if (!photoUrl) {
+        toast.error('Failed to upload photo');
+        setSubmitting(false);
+        return;
+      }
+    }
 
     const { error } = await supabase.from('energy_production_details').insert({
       user_id: user.id,
       energy_type: energyType,
       capacity_kw: parseFloat(capacity),
       location,
+      latitude: latitude ? parseFloat(latitude) : null,
+      longitude: longitude ? parseFloat(longitude) : null,
+      photo_url: photoUrl,
       installation_date: installDate || null,
       description: description || null,
     });
@@ -139,14 +214,22 @@ const ProducerDashboard = () => {
     } else {
       toast.success('Energy details submitted for review');
       setDialogOpen(false);
-      setEnergyType('solar');
-      setCapacity('');
-      setLocation('');
-      setInstallDate('');
-      setDescription('');
+      resetForm();
       fetchData();
     }
     setSubmitting(false);
+  };
+
+  const resetForm = () => {
+    setEnergyType('solar');
+    setCapacity('');
+    setLocation('');
+    setLatitude('');
+    setLongitude('');
+    setInstallDate('');
+    setDescription('');
+    setPhotoFile(null);
+    setPhotoPreview(null);
   };
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
@@ -304,7 +387,7 @@ const ProducerDashboard = () => {
                     <DialogTitle>Add Energy Production</DialogTitle>
                     <DialogDescription>Register a new energy source for certification</DialogDescription>
                   </DialogHeader>
-                  <form onSubmit={handleAddEnergyDetail} className="space-y-4 mt-4">
+                  <form onSubmit={handleAddEnergyDetail} className="space-y-4 mt-4 max-h-[70vh] overflow-y-auto pr-2">
                     <div className="space-y-2">
                       <Label>Energy Type</Label>
                       <Select value={energyType} onValueChange={(v) => setEnergyType(v as EnergyType)}>
@@ -331,13 +414,106 @@ const ProducerDashboard = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>Location</Label>
+                      <Label>Location Name</Label>
                       <Input 
                         value={location} 
                         onChange={(e) => setLocation(e.target.value)} 
+                        placeholder="e.g., Rooftop Solar Panel - Main Building"
                         required
                       />
                     </div>
+                    
+                    {/* GPS Coordinates */}
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-2">
+                        <MapPin className="w-4 h-4" />
+                        GPS Coordinates
+                      </Label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Input 
+                          type="number"
+                          step="any"
+                          placeholder="Latitude"
+                          value={latitude}
+                          onChange={(e) => setLatitude(e.target.value)}
+                        />
+                        <Input 
+                          type="number"
+                          step="any"
+                          placeholder="Longitude"
+                          value={longitude}
+                          onChange={(e) => setLongitude(e.target.value)}
+                        />
+                      </div>
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={handleGetCurrentLocation}
+                        disabled={gettingLocation}
+                        className="w-full"
+                      >
+                        <MapPin className="w-4 h-4 mr-2" />
+                        {gettingLocation ? 'Getting Location...' : 'Use My Current Location'}
+                      </Button>
+                      {latitude && longitude && (
+                        <a 
+                          href={`https://www.google.com/maps?q=${latitude},${longitude}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-primary hover:underline flex items-center gap-1"
+                        >
+                          <MapPin className="w-3 h-3" />
+                          View on Google Maps
+                        </a>
+                      )}
+                    </div>
+
+                    {/* Photo Upload */}
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-2">
+                        <Image className="w-4 h-4" />
+                        Installation Photo
+                      </Label>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoChange}
+                        className="hidden"
+                      />
+                      {photoPreview ? (
+                        <div className="relative">
+                          <img 
+                            src={photoPreview} 
+                            alt="Preview" 
+                            className="w-full h-40 object-cover rounded-lg border border-border"
+                          />
+                          <Button 
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="absolute bottom-2 right-2"
+                            onClick={() => fileInputRef.current?.click()}
+                          >
+                            Change Photo
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button 
+                          type="button"
+                          variant="outline"
+                          className="w-full h-24 border-dashed"
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <div className="flex flex-col items-center gap-2">
+                            <Upload className="w-6 h-6" />
+                            <span className="text-sm">Upload Photo (Max 5MB)</span>
+                          </div>
+                        </Button>
+                      )}
+                    </div>
+
                     <div className="space-y-2">
                       <Label>Installation Date (Optional)</Label>
                       <Input 
@@ -366,14 +542,33 @@ const ProducerDashboard = () => {
                   const Icon = energyIcons[detail.energy_type];
                   return (
                     <div key={detail.id} className="p-4 rounded-lg bg-background/50 border border-border/50">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-start gap-3">
-                          <div className="p-2 rounded-lg bg-primary/20">
-                            <Icon className="w-5 h-5 text-primary" />
-                          </div>
-                          <div>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3 flex-1">
+                          {detail.photo_url ? (
+                            <img 
+                              src={detail.photo_url} 
+                              alt={detail.location}
+                              className="w-16 h-16 object-cover rounded-lg border border-border"
+                            />
+                          ) : (
+                            <div className="p-2 rounded-lg bg-primary/20">
+                              <Icon className="w-5 h-5 text-primary" />
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
                             <p className="font-medium capitalize">{detail.energy_type} Energy</p>
                             <p className="text-sm text-muted-foreground">{detail.capacity_kw} kW • {detail.location}</p>
+                            {detail.latitude && detail.longitude && (
+                              <a 
+                                href={`https://www.google.com/maps?q=${detail.latitude},${detail.longitude}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-xs text-primary hover:underline flex items-center gap-1 mt-1"
+                              >
+                                <MapPin className="w-3 h-3" />
+                                View Location
+                              </a>
+                            )}
                           </div>
                         </div>
                         <Badge 
@@ -382,6 +577,7 @@ const ProducerDashboard = () => {
                             detail.status === 'rejected' ? 'destructive' : 
                             'secondary'
                           }
+                          className="shrink-0"
                         >
                           {detail.status === 'approved' && <CheckCircle2 className="w-3 h-3 mr-1" />}
                           {detail.status === 'rejected' && <XCircle className="w-3 h-3 mr-1" />}
