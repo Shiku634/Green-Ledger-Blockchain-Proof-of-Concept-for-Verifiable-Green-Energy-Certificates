@@ -14,16 +14,174 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      certificates: {
+        Row: {
+          blockchain_hash: string | null
+          capacity_kw: number
+          certificate_number: string
+          energy_detail_id: string
+          energy_type: Database["public"]["Enums"]["energy_type"]
+          id: string
+          issued_at: string | null
+          issued_by: string
+          producer_id: string
+          status: string | null
+        }
+        Insert: {
+          blockchain_hash?: string | null
+          capacity_kw: number
+          certificate_number: string
+          energy_detail_id: string
+          energy_type: Database["public"]["Enums"]["energy_type"]
+          id?: string
+          issued_at?: string | null
+          issued_by: string
+          producer_id: string
+          status?: string | null
+        }
+        Update: {
+          blockchain_hash?: string | null
+          capacity_kw?: number
+          certificate_number?: string
+          energy_detail_id?: string
+          energy_type?: Database["public"]["Enums"]["energy_type"]
+          id?: string
+          issued_at?: string | null
+          issued_by?: string
+          producer_id?: string
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificates_energy_detail_id_fkey"
+            columns: ["energy_detail_id"]
+            isOneToOne: false
+            referencedRelation: "energy_production_details"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      energy_production_details: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          capacity_kw: number
+          created_at: string | null
+          description: string | null
+          documentation_url: string | null
+          energy_type: Database["public"]["Enums"]["energy_type"]
+          id: string
+          installation_date: string | null
+          location: string
+          status: string | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          capacity_kw: number
+          created_at?: string | null
+          description?: string | null
+          documentation_url?: string | null
+          energy_type: Database["public"]["Enums"]["energy_type"]
+          id?: string
+          installation_date?: string | null
+          location: string
+          status?: string | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          capacity_kw?: number
+          created_at?: string | null
+          description?: string | null
+          documentation_url?: string | null
+          energy_type?: Database["public"]["Enums"]["energy_type"]
+          id?: string
+          installation_date?: string | null
+          location?: string
+          status?: string | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          address: string | null
+          company_name: string | null
+          created_at: string | null
+          email: string | null
+          full_name: string | null
+          id: string
+          is_verified: boolean | null
+          phone: string | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          address?: string | null
+          company_name?: string | null
+          created_at?: string | null
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          is_verified?: boolean | null
+          phone?: string | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          address?: string | null
+          company_name?: string | null
+          created_at?: string | null
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          is_verified?: boolean | null
+          phone?: string | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "energy_producer"
+      energy_type: "solar" | "wind" | "hydro" | "biomass" | "geothermal"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +308,9 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "energy_producer"],
+      energy_type: ["solar", "wind", "hydro", "biomass", "geothermal"],
+    },
   },
 } as const
