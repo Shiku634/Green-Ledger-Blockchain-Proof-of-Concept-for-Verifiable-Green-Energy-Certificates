@@ -1,7 +1,11 @@
-import { Sun, Zap, Shield, ArrowRight } from "lucide-react";
+import { Sun, Zap, Shield, ArrowRight, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Hero = () => {
+  const { user, role } = useAuth();
+
   return (
     <section className="relative min-h-screen flex items-center justify-center overflow-hidden px-6 py-20">
       {/* Background effects */}
@@ -35,14 +39,29 @@ const Hero = () => {
 
         {/* CTA Buttons */}
         <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-16 animate-slide-up delay-300">
-          <Button variant="glow" size="xl">
-            <Sun className="w-5 h-5" />
-            Start as Prosumer
-          </Button>
-          <Button variant="glass" size="xl">
-            View Dashboard
-            <ArrowRight className="w-5 h-5" />
-          </Button>
+          {user ? (
+            <Link to={role === 'admin' ? '/admin' : '/producer'}>
+              <Button variant="glow" size="xl">
+                <ArrowRight className="w-5 h-5" />
+                Go to Dashboard
+              </Button>
+            </Link>
+          ) : (
+            <>
+              <Link to="/auth">
+                <Button variant="glow" size="xl">
+                  <Sun className="w-5 h-5" />
+                  Start as Producer
+                </Button>
+              </Link>
+              <Link to="/auth">
+                <Button variant="glass" size="xl">
+                  <LogIn className="w-5 h-5" />
+                  Sign In
+                </Button>
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Stats */}
