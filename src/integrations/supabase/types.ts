@@ -72,7 +72,10 @@ export type Database = {
           energy_type: Database["public"]["Enums"]["energy_type"]
           id: string
           installation_date: string | null
+          latitude: number | null
           location: string
+          longitude: number | null
+          photo_url: string | null
           status: string | null
           updated_at: string | null
           user_id: string
@@ -87,7 +90,10 @@ export type Database = {
           energy_type: Database["public"]["Enums"]["energy_type"]
           id?: string
           installation_date?: string | null
+          latitude?: number | null
           location: string
+          longitude?: number | null
+          photo_url?: string | null
           status?: string | null
           updated_at?: string | null
           user_id: string
@@ -102,7 +108,10 @@ export type Database = {
           energy_type?: Database["public"]["Enums"]["energy_type"]
           id?: string
           installation_date?: string | null
+          latitude?: number | null
           location?: string
+          longitude?: number | null
+          photo_url?: string | null
           status?: string | null
           updated_at?: string | null
           user_id?: string
