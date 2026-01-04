@@ -1,5 +1,6 @@
 import Hero from "@/components/Hero";
 import EnergyDashboard from "@/components/EnergyDashboard";
+import VerifiedProducers from "@/components/VerifiedProducers";
 import CertificateGallery from "@/components/CertificateGallery";
 import TransactionLedger from "@/components/TransactionLedger";
 import SmartContractView from "@/components/SmartContractView";
@@ -10,6 +11,7 @@ const Index = () => {
     <main className="min-h-screen bg-background">
       <Hero />
       <EnergyDashboard />
+      <VerifiedProducers />
       <CertificateGallery />
       <TransactionLedger />
       <SmartContractView />
