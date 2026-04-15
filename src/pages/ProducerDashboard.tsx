@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -10,9 +10,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { 
+import {
   LogOut, Plus, CheckCircle2, Clock, XCircle, Award,
-  Zap, Leaf, Sun, Wind, Droplets, Flame, ThermometerSun, MapPin, Upload, Image
+  Zap, Leaf, Sun, Wind, Droplets, Flame, ThermometerSun, MapPin, Upload, Image, Download
 } from 'lucide-react';
 import {
   Dialog,
@@ -22,6 +22,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { CertificateTemplate } from '@/components/CertificateTemplate';
 
 type EnergyType = 'solar' | 'wind' | 'hydro' | 'biomass' | 'geothermal';
 
@@ -75,6 +76,8 @@ const ProducerDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [profileDialogOpen, setProfileDialogOpen] = useState(false);
+  const [selectedCertificate, setSelectedCertificate] = useState<Certificate | null>(null);
+  const [certificateDialogOpen, setCertificateDialogOpen] = useState(false);
 
   // Form states
   const [energyType, setEnergyType] = useState<EnergyType>('solar');
@@ -168,7 +171,7 @@ const ProducerDashboard = () => {
   const uploadPhoto = async (file: File): Promise<string | null> => {
     const fileExt = file.name.split('.').pop();
     const fileName = `${user?.id}/${Date.now()}.${fileExt}`;
-    
+
     const { error: uploadError } = await supabase.storage
       .from('energy-photos')
       .upload(fileName, file);
@@ -405,24 +408,24 @@ const ProducerDashboard = () => {
                     </div>
                     <div className="space-y-2">
                       <Label>Capacity (kW)</Label>
-                      <Input 
-                        type="number" 
+                      <Input
+                        type="number"
                         step="0.01"
-                        value={capacity} 
-                        onChange={(e) => setCapacity(e.target.value)} 
+                        value={capacity}
+                        onChange={(e) => setCapacity(e.target.value)}
                         required
                       />
                     </div>
                     <div className="space-y-2">
                       <Label>Location Name</Label>
-                      <Input 
-                        value={location} 
-                        onChange={(e) => setLocation(e.target.value)} 
+                      <Input
+                        value={location}
+                        onChange={(e) => setLocation(e.target.value)}
                         placeholder="e.g., Rooftop Solar Panel - Main Building"
                         required
                       />
                     </div>
-                    
+
                     {/* GPS Coordinates */}
                     <div className="space-y-2">
                       <Label className="flex items-center gap-2">
@@ -430,14 +433,14 @@ const ProducerDashboard = () => {
                         GPS Coordinates
                       </Label>
                       <div className="grid grid-cols-2 gap-2">
-                        <Input 
+                        <Input
                           type="number"
                           step="any"
                           placeholder="Latitude"
                           value={latitude}
                           onChange={(e) => setLatitude(e.target.value)}
                         />
-                        <Input 
+                        <Input
                           type="number"
                           step="any"
                           placeholder="Longitude"
@@ -445,10 +448,10 @@ const ProducerDashboard = () => {
                           onChange={(e) => setLongitude(e.target.value)}
                         />
                       </div>
-                      <Button 
-                        type="button" 
-                        variant="outline" 
-                        size="sm" 
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
                         onClick={handleGetCurrentLocation}
                         disabled={gettingLocation}
                         className="w-full"
@@ -457,7 +460,7 @@ const ProducerDashboard = () => {
                         {gettingLocation ? 'Getting Location...' : 'Use My Current Location'}
                       </Button>
                       {latitude && longitude && (
-                        <a 
+                        <a
                           href={`https://www.google.com/maps?q=${latitude},${longitude}`}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -484,12 +487,12 @@ const ProducerDashboard = () => {
                       />
                       {photoPreview ? (
                         <div className="relative">
-                          <img 
-                            src={photoPreview} 
-                            alt="Preview" 
+                          <img
+                            src={photoPreview}
+                            alt="Preview"
                             className="w-full h-40 object-cover rounded-lg border border-border"
                           />
-                          <Button 
+                          <Button
                             type="button"
                             variant="secondary"
                             size="sm"
@@ -500,7 +503,7 @@ const ProducerDashboard = () => {
                           </Button>
                         </div>
                       ) : (
-                        <Button 
+                        <Button
                           type="button"
                           variant="outline"
                           className="w-full h-24 border-dashed"
@@ -516,17 +519,17 @@ const ProducerDashboard = () => {
 
                     <div className="space-y-2">
                       <Label>Installation Date (Optional)</Label>
-                      <Input 
-                        type="date" 
-                        value={installDate} 
-                        onChange={(e) => setInstallDate(e.target.value)} 
+                      <Input
+                        type="date"
+                        value={installDate}
+                        onChange={(e) => setInstallDate(e.target.value)}
                       />
                     </div>
                     <div className="space-y-2">
                       <Label>Description (Optional)</Label>
-                      <Textarea 
-                        value={description} 
-                        onChange={(e) => setDescription(e.target.value)} 
+                      <Textarea
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
                       />
                     </div>
                     <Button type="submit" className="w-full" variant="glow" disabled={submitting}>
@@ -542,11 +545,11 @@ const ProducerDashboard = () => {
                   const Icon = energyIcons[detail.energy_type];
                   return (
                     <div key={detail.id} className="p-4 rounded-lg bg-background/50 border border-border/50">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3 flex-1">
+                      <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
+                        <div className="flex items-start gap-3 flex-1 w-full">
                           {detail.photo_url ? (
-                            <img 
-                              src={detail.photo_url} 
+                            <img
+                              src={detail.photo_url}
                               alt={detail.location}
                               className="w-16 h-16 object-cover rounded-lg border border-border"
                             />
@@ -559,7 +562,7 @@ const ProducerDashboard = () => {
                             <p className="font-medium capitalize">{detail.energy_type} Energy</p>
                             <p className="text-sm text-muted-foreground">{detail.capacity_kw} kW • {detail.location}</p>
                             {detail.latitude && detail.longitude && (
-                              <a 
+                              <a
                                 href={`https://www.google.com/maps?q=${detail.latitude},${detail.longitude}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -571,13 +574,13 @@ const ProducerDashboard = () => {
                             )}
                           </div>
                         </div>
-                        <Badge 
+                        <Badge
                           variant={
-                            detail.status === 'approved' ? 'success' : 
-                            detail.status === 'rejected' ? 'destructive' : 
-                            'secondary'
+                            detail.status === 'approved' ? 'success' :
+                              detail.status === 'rejected' ? 'destructive' :
+                                'secondary'
                           }
-                          className="shrink-0"
+                          className="shrink-0 mt-2 sm:mt-0"
                         >
                           {detail.status === 'approved' && <CheckCircle2 className="w-3 h-3 mr-1" />}
                           {detail.status === 'rejected' && <XCircle className="w-3 h-3 mr-1" />}
@@ -609,12 +612,14 @@ const ProducerDashboard = () => {
                   const Icon = energyIcons[cert.energy_type];
                   return (
                     <div key={cert.id} className="p-4 rounded-lg bg-gradient-to-br from-primary/10 to-accent/10 border border-primary/30">
-                      <div className="flex items-start gap-3">
-                        <div className="p-2 rounded-lg bg-primary/20">
-                          <Icon className="w-5 h-5 text-primary" />
+                      <div className="flex flex-col sm:flex-row items-start gap-3">
+                        <div className="flex items-center gap-3 w-full sm:w-auto">
+                          <div className="p-2 rounded-lg bg-primary/20 shrink-0">
+                            <Icon className="w-5 h-5 text-primary" />
+                          </div>
                         </div>
-                        <div className="flex-1">
-                          <p className="font-mono text-sm font-semibold text-primary">{cert.certificate_number}</p>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-mono text-sm font-semibold text-primary break-all">{cert.certificate_number}</p>
                           <p className="text-sm capitalize">{cert.energy_type} • {cert.capacity_kw} kW</p>
                           <p className="text-xs text-muted-foreground mt-1">
                             Issued: {new Date(cert.issued_at).toLocaleDateString()}
@@ -625,6 +630,18 @@ const ProducerDashboard = () => {
                             </p>
                           )}
                         </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-full sm:w-auto mt-2 sm:mt-0"
+                          onClick={() => {
+                            setSelectedCertificate(cert);
+                            setCertificateDialogOpen(true);
+                          }}
+                        >
+                          <Award className="w-4 h-4 mr-2" />
+                          View Certificate
+                        </Button>
                       </div>
                     </div>
                   );
@@ -637,6 +654,26 @@ const ProducerDashboard = () => {
           </Card>
         </div>
       </main>
+
+      <Dialog open={certificateDialogOpen} onOpenChange={setCertificateDialogOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Energy Certificate</DialogTitle>
+            <DialogDescription>
+              Official Renewable Energy Certificate
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedCertificate && (
+            <CertificateTemplate
+              certificate={selectedCertificate}
+              producerName={profile?.full_name}
+              companyName={profile?.company_name}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 };

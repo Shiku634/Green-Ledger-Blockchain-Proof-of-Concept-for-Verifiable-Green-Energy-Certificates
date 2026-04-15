@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
-import { 
-  LogOut, Users, FileCheck, CheckCircle2, XCircle, Clock, 
-  Zap, Leaf, Sun, Wind, Droplets, Flame, ThermometerSun 
+import {
+  LogOut, Users, FileCheck, CheckCircle2, XCircle, Clock,
+  Zap, Leaf, Sun, Wind, Droplets, Flame, ThermometerSun, MapPin, Image as ImageIcon, Award
 } from 'lucide-react';
+import { CertificateTemplate } from '@/components/CertificateTemplate';
 import {
   Dialog,
   DialogContent,
@@ -36,11 +37,24 @@ interface EnergyDetail {
   energy_type: 'solar' | 'wind' | 'hydro' | 'biomass' | 'geothermal';
   capacity_kw: number;
   location: string;
+  latitude: number | null;
+  longitude: number | null;
+  photo_url: string | null;
   installation_date: string | null;
   description: string | null;
   documentation_url: string | null;
   status: string;
   created_at: string;
+}
+
+interface Certificate {
+  id: string;
+  certificate_number: string;
+  energy_type: 'solar' | 'wind' | 'hydro' | 'biomass' | 'geothermal';
+  capacity_kw: number;
+  issued_at: string;
+  blockchain_hash: string | null;
+  energy_detail_id: string;
 }
 
 const energyIcons = {
@@ -57,8 +71,11 @@ const AdminDashboard = () => {
   const [producers, setProducers] = useState<Producer[]>([]);
   const [selectedProducer, setSelectedProducer] = useState<Producer | null>(null);
   const [producerDetails, setProducerDetails] = useState<EnergyDetail[]>([]);
+  const [producerCertificates, setProducerCertificates] = useState<Certificate[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [viewCertificate, setViewCertificate] = useState<Certificate | null>(null);
+  const [certDialogOpen, setCertDialogOpen] = useState(false);
 
   useEffect(() => {
     if (!isLoading) {
@@ -102,6 +119,16 @@ const AdminDashboard = () => {
     } else {
       setProducerDetails(data || []);
     }
+
+    // Also fetch certificates for this user
+    const { data: certData } = await supabase
+      .from('certificates')
+      .select('*')
+      .eq('producer_id', userId);
+
+    if (certData) {
+      setProducerCertificates(certData);
+    }
   };
 
   const handleViewProducer = async (producer: Producer) => {
@@ -115,7 +142,7 @@ const AdminDashboard = () => {
 
     const { error: updateError } = await supabase
       .from('energy_production_details')
-      .update({ 
+      .update({
         status: 'approved',
         approved_at: new Date().toISOString(),
         approved_by: user.id
@@ -131,7 +158,7 @@ const AdminDashboard = () => {
     const detail = producerDetails.find(d => d.id === detailId);
     if (detail) {
       const certNumber = `REC-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-      const blockchainHash = `0x${Array.from({length: 64}, () => Math.floor(Math.random() * 16).toString(16)).join('')}`;
+      const blockchainHash = `0x${Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`;
 
       const { error: certError } = await supabase
         .from('certificates')
@@ -141,6 +168,7 @@ const AdminDashboard = () => {
           certificate_number: certNumber,
           energy_type: detail.energy_type,
           capacity_kw: detail.capacity_kw,
+          issued_at: new Date().toISOString(), // Ensure issued_at is set
           issued_by: user.id,
           blockchain_hash: blockchainHash,
         });
@@ -261,28 +289,28 @@ const AdminDashboard = () => {
           <CardContent>
             <div className="space-y-4">
               {producers.map((producer) => (
-                <div 
+                <div
                   key={producer.id}
-                  className="flex items-center justify-between p-4 rounded-lg bg-background/50 border border-border/50 hover:border-primary/50 transition-colors"
+                  className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-lg bg-background/50 border border-border/50 hover:border-primary/50 transition-colors gap-4"
                 >
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+                  <div className="flex items-center gap-4 w-full sm:w-auto">
+                    <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
                       {producer.full_name?.[0]?.toUpperCase() || 'P'}
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">{producer.full_name || 'Unknown'}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium truncate">{producer.full_name || 'Unknown'}</span>
                         {producer.is_verified && (
-                          <Badge variant="success" className="flex items-center gap-1">
+                          <Badge variant="success" className="flex items-center gap-1 shrink-0">
                             <CheckCircle2 className="w-3 h-3" />
                             Verified
                           </Badge>
                         )}
                       </div>
-                      <p className="text-sm text-muted-foreground">{producer.email}</p>
+                      <p className="text-sm text-muted-foreground truncate">{producer.email}</p>
                     </div>
                   </div>
-                  <Button variant="outline" onClick={() => handleViewProducer(producer)}>
+                  <Button variant="outline" className="w-full sm:w-auto" onClick={() => handleViewProducer(producer)}>
                     View Details
                   </Button>
                 </div>
@@ -344,16 +372,40 @@ const AdminDashboard = () => {
                               <div>
                                 <p className="font-medium capitalize">{detail.energy_type} Energy</p>
                                 <p className="text-sm text-muted-foreground">{detail.capacity_kw} kW • {detail.location}</p>
+                                {detail.latitude && detail.longitude && (
+                                  <a
+                                    href={`https://www.google.com/maps?q=${detail.latitude},${detail.longitude}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs text-primary hover:underline flex items-center gap-1 mt-1"
+                                  >
+                                    <MapPin className="w-3 h-3" />
+                                    View Location
+                                  </a>
+                                )}
                                 {detail.description && (
                                   <p className="text-sm mt-1">{detail.description}</p>
                                 )}
+                                {detail.photo_url && (
+                                  <div className="mt-2">
+                                    <p className="text-xs text-muted-foreground flex items-center gap-1 mb-1">
+                                      <ImageIcon className="w-3 h-3" />
+                                      Installation Photo
+                                    </p>
+                                    <img
+                                      src={detail.photo_url}
+                                      alt="Installation"
+                                      className="w-full max-w-xs h-32 object-cover rounded-lg border border-border"
+                                    />
+                                  </div>
+                                )}
                               </div>
                             </div>
-                            <Badge 
+                            <Badge
                               variant={
-                                detail.status === 'approved' ? 'success' : 
-                                detail.status === 'rejected' ? 'destructive' : 
-                                'secondary'
+                                detail.status === 'approved' ? 'success' :
+                                  detail.status === 'rejected' ? 'destructive' :
+                                    'secondary'
                               }
                             >
                               {detail.status}
@@ -361,21 +413,41 @@ const AdminDashboard = () => {
                           </div>
                           {detail.status === 'pending' && (
                             <div className="flex gap-2 mt-3 pt-3 border-t border-border">
-                              <Button 
-                                size="sm" 
+                              <Button
+                                size="sm"
                                 variant="glow"
                                 onClick={() => handleApproveDetail(detail.id)}
                               >
                                 <CheckCircle2 className="w-4 h-4 mr-1" />
                                 Approve & Generate Certificate
                               </Button>
-                              <Button 
-                                size="sm" 
+                              <Button
+                                size="sm"
                                 variant="destructive"
                                 onClick={() => handleRejectDetail(detail.id)}
                               >
                                 <XCircle className="w-4 h-4 mr-1" />
                                 Reject
+                              </Button>
+                            </div>
+                          )}
+                          {detail.status === 'approved' && (
+                            <div className="mt-3 pt-3 border-t border-border">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  const cert = producerCertificates.find(c => c.energy_detail_id === detail.id);
+                                  if (cert) {
+                                    setViewCertificate(cert);
+                                    setCertDialogOpen(true);
+                                  } else {
+                                    toast.error('Certificate not found');
+                                  }
+                                }}
+                              >
+                                <Award className="w-4 h-4 mr-2" />
+                                View Certificate
                               </Button>
                             </div>
                           )}
@@ -386,6 +458,24 @@ const AdminDashboard = () => {
                 )}
               </div>
             </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={certDialogOpen} onOpenChange={setCertDialogOpen}>
+          <DialogContent className="max-w-3xl">
+            <DialogHeader>
+              <DialogTitle>Certificate View</DialogTitle>
+              <DialogDescription>
+                Generated Certificate for {selectedProducer?.full_name}
+              </DialogDescription>
+            </DialogHeader>
+            {viewCertificate && (
+              <CertificateTemplate
+                certificate={viewCertificate}
+                producerName={selectedProducer?.full_name}
+                companyName={selectedProducer?.company_name}
+              />
+            )}
           </DialogContent>
         </Dialog>
       </main>
